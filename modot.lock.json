@@ -174,7 +174,7 @@
       "kind": "tool",
       "ref": "github:jesseduffield/lazygit",
       "depName": "jesseduffield/lazygit",
-      "currentValue": "v0.64.1",
+      "currentValue": "v0.67.0",
       "datasource": "github-releases"
     },
     {
