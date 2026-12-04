@@ -195,7 +195,7 @@
       "kind": "tool",
       "ref": "github:koalaman/shellcheck",
       "depName": "koalaman/shellcheck",
-      "currentValue": "v0.11.0",
+      "currentValue": "v0.12.0",
       "datasource": "github-releases"
     },
     {
