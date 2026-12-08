@@ -2,6 +2,19 @@ package module
 
 options: {}
 
+// The llama.cpp router (nix/nodes/whiterun/llama.nix) listens on 0.0.0.0:
+// loopback on whiterun itself, tailnet MagicDNS from anywhere else on the
+// tailnet. The port is networking.ports.llama-cpp, derived from the key
+// "llama-cpp" (nix/nodes/bootstrap/port-alloc.nix).
+#router: {
+	if runtime.hostname == "whiterun" {
+		url: "http://127.0.0.1:38286/v1"
+	}
+	if runtime.hostname != "whiterun" {
+		url: "http://whiterun:38286/v1"
+	}
+}
+
 file: home: {
 		".config/opencode/opencode.json": {
 			type: "json"
@@ -14,9 +27,9 @@ file: home: {
 				plugins: [
 					{
 						package: "./plugins/aperture-models"
-						// The whiterun presets know their real context; aperture only mirrors
-						// catalog metadata (1M) for the models that router serves.
-						options: {localRouters: {whiterun: "http://127.0.0.1:38286"}}
+						// Groups served by a directly-configured local provider (whiterun
+						// below): drop the aperture mirror entries so the local provider wins.
+						options: {localGroups: ["whiterun"]}
 					},
 				]
 				// Browse: drives the real browser (your tabs/logins) through the
@@ -46,11 +59,65 @@ file: home: {
 						name: "Aperture"
 						options: {baseURL: "https://ai.stargazer-shark.ts.net/v1"}
 						models: {
-							for _, model in ["qwen3.5-9b", "cyber-tiel-coder-35b", "bonsai-2-27b", "deepseek-v4.1-flash-1017", "deepseek_coding_flash"] {
+							// Only aperture-only models here: the whiterun-local ones come
+							// from the providers.whiterun entry below, which the plugin
+							// keeps free of aperture mirrors (localGroups).
+							for _, model in ["deepseek-v4.1-flash-1017", "deepseek_coding_flash"] {
 								"\(model)": { name: model }
 							}
 						}
 						
+					}
+				}
+				// V2 native provider: straight to the llama.cpp router on whiterun,
+				// bypassing aperture for the models it serves.
+				providers: {
+					whiterun: {
+						name:    "Whiterun (llama.cpp)"
+						package: "@opencode/ai/providers/openai-compatible"
+						settings: baseURL: #router.url
+						// Context sizes and modalities mirror the presets in
+						// nix/nodes/whiterun/llama.nix; keep them in sync.
+						models: {
+							for id, m in {
+								"qwen3.5-9b": {
+									ctx:       131072
+									input:     ["text", "image"]
+									reasoning: false
+								}
+								"cyber-tiel-coder-35b": {
+									ctx:       131072
+									input:     ["text", "image"]
+									reasoning: false
+								}
+								"qwen4-35b-a3b": {
+									ctx:       262144
+									input:     ["text", "image"]
+									reasoning: true
+								}
+								"bonsai-2-27b": {
+									ctx:       262144
+									input:     ["text"]
+									reasoning: false
+								}
+							} {
+								"\(id)": {
+									name: id
+									capabilities: {
+										tools: true
+										input:  m.input
+										output: ["text"]
+										if m.reasoning {
+											reasoning: supported: true
+										}
+									}
+									limit: {
+										context: m.ctx
+										output:  32000
+									}
+								}
+							}
+						}
 					}
 				}
 			}
@@ -67,10 +134,10 @@ file: home: {
 					// is what this plugin registers. It refreshes on a timer and keeps models that
 					// are configured by hand, because some aliases are served but not advertised.
 					//
-					// Aperture mirrors catalog metadata, so a model served by a local llama.cpp
-					// router reports the catalog context window rather than the real one. For the
-					// groups named in `localRouters`, the context comes from the router itself
-					// (its preset's --ctx-size) instead.
+					// Aperture mirrors catalog metadata for models a local machine also serves,
+					// with catalog limits instead of the real ones. Groups named in `localGroups`
+					// are served by a directly-configured local provider, so their aperture
+					// mirror entries are dropped and the local provider wins.
 					import { Model, Plugin, Provider } from "@opencode/plugin"
 
 					type ApertureRates = {
@@ -99,9 +166,9 @@ file: home: {
 					  maxOutputTokens: 32000,
 					  // Optional allowlist of aperture provider groups (metadata.provider.id).
 					  groups: [] as string[],
-					  // Groups served by a llama.cpp router this machine can reach, mapped to the
-					  // router URL. Their context window is read from the presets.
-					  localRouters: {} as Record<string, string>,
+					  // Groups served by a directly-configured local provider (see the provider
+					  // config). Their aperture mirror entries are dropped.
+					  localGroups: [] as string[],
 					}
 
 					// aperture prices are USD per token; OpenCode stores USD per million tokens.
@@ -119,14 +186,14 @@ file: home: {
 					    const base = options.baseURL.endsWith("/") ? options.baseURL : options.baseURL + "/"
 					    const url = new URL("models", base).toString()
 
-					    const toModel = (m: ApertureModel, context?: number) => {
+					    const toModel = (m: ApertureModel) => {
 					      const source = Model.Info.default(providerID, Model.ID.make(m.id))
 					      const pricing = m.pricing
 					      return {
 					        ...source,
 					        name: m.display_name ?? m.id,
 					        limit: {
-					          context: context ?? m.context_window_tokens ?? source.limit.context,
+					          context: m.context_window_tokens ?? source.limit.context,
 					          output: Math.min(m.max_output_tokens ?? source.limit.output, options.maxOutputTokens),
 					        },
 					        cost: [
@@ -145,47 +212,20 @@ file: home: {
 					      }
 					    }
 
-					    // llama.cpp routers list every preset with its launch args, loaded or not,
-					    // so --ctx-size is readable without touching the GPU.
-					    const fetchLocalContext = async (routerURL: string, ids: Set<string>) => {
-					      const base = routerURL.endsWith("/") ? routerURL : routerURL + "/"
-					      const response = await fetch(new URL("models", base).toString(), { signal: AbortSignal.timeout(5_000) })
-					      if (!response.ok) return new Map<string, number>()
-					      const body = (await response.json()) as { data?: { id: string; status?: { args?: string[] } }[] }
-					      const found = new Map<string, number>()
-					      for (const model of body.data ?? []) {
-					        if (!ids.has(model.id)) continue
-					        const args = model.status?.args ?? []
-					        const index = args.indexOf("--ctx-size")
-					        const value = index === -1 ? Number.NaN : Number(args[index + 1])
-					        if (Number.isFinite(value) && value > 0) found.set(model.id, value)
-					      }
-					      return found
-					    }
-
 					    const fetchModels = async () => {
 					      const response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
 					      if (!response.ok) throw new Error(`${url} -> HTTP ${response.status}`)
 					      const body = (await response.json()) as { data: ApertureModel[] }
 					      const groups = new Set(options.groups)
+					      const local = new Set(options.localGroups)
 					      const selected = body.data
 					        .filter((m) => m.supported_endpoints?.includes("/v1/chat/completions"))
+					        // Groups served by a directly-configured local provider: the mirror
+					        // entry would carry catalog limits, so drop it and let the local win.
+					        .filter((m) => !local.has(m.metadata?.provider?.id ?? ""))
 					        .filter((m) => groups.size === 0 || groups.has(m.metadata?.provider?.id ?? ""))
 
-					      const contexts = new Map<string, number>()
-					      await Promise.all(
-					        Object.entries(options.localRouters).map(async ([groupID, routerURL]) => {
-					          const ids = new Set(selected.filter((m) => m.metadata?.provider?.id === groupID).map((m) => m.id))
-					          if (ids.size === 0) return
-					          try {
-					            for (const [id, context] of await fetchLocalContext(routerURL, ids)) contexts.set(id, context)
-					          } catch (error) {
-					            console.error(`[aperture.models] router for ${groupID} unavailable: ${error}`)
-					          }
-					        }),
-					      )
-
-					      return selected.map((m) => toModel(m, contexts.get(m.id)))
+					      return selected.map(toModel)
 					    }
 
 					    let discovered = await fetchModels()
