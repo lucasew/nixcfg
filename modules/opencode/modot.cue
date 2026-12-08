@@ -82,6 +82,9 @@ file: home: {
 					  provider: "aperture",
 					  baseURL: "https://ai.stargazer-shark.ts.net/v1",
 					  refreshSeconds: 300,
+					  // aperture advertises the catalog max (262144 for qwen4-35b-a3b) even where the
+					  // route rejects anything above 64000, so clamp what OpenCode asks for.
+					  maxOutputTokens: 32000,
 					  // Optional allowlist of aperture provider groups (metadata.provider.id).
 					  groups: [] as string[],
 					}
@@ -109,7 +112,7 @@ file: home: {
 					        name: m.display_name ?? m.id,
 					        limit: {
 					          context: m.context_window_tokens ?? source.limit.context,
-					          output: m.max_output_tokens ?? source.limit.output,
+					          output: Math.min(m.max_output_tokens ?? source.limit.output, options.maxOutputTokens),
 					        },
 					        cost: [
 					          {
