@@ -11,7 +11,14 @@ file: home: {
 				model: "aperture/deepseek_coding_flash"
 				plugin: ["opencode-gemini-auth"]
 				// V2 plugin: pulls the aperture model list at runtime (see plugins/).
-				plugins: ["./plugins/aperture-models"]
+				plugins: [
+					{
+						package: "./plugins/aperture-models"
+						// The whiterun presets know their real context; aperture only mirrors
+						// catalog metadata (1M) for the models that router serves.
+						options: {localRouters: {whiterun: "http://127.0.0.1:38286"}}
+					},
+				]
 				// Browse: drives the real browser (your tabs/logins) through the
 				// Chromium extension. Runs via bunx (modot lazy tool `bun`) so there
 				// is no global install and a fresh machine only needs `modot home apply`.
@@ -59,6 +66,11 @@ file: home: {
 					// Azure. A generic OpenAI-compatible gateway needs a provider transform, which
 					// is what this plugin registers. It refreshes on a timer and keeps models that
 					// are configured by hand, because some aliases are served but not advertised.
+					//
+					// Aperture mirrors catalog metadata, so a model served by a local llama.cpp
+					// router reports the catalog context window rather than the real one. For the
+					// groups named in `localRouters`, the context comes from the router itself
+					// (its preset's --ctx-size) instead.
 					import { Model, Plugin, Provider } from "@opencode/plugin"
 
 					type ApertureRates = {
@@ -87,6 +99,9 @@ file: home: {
 					  maxOutputTokens: 32000,
 					  // Optional allowlist of aperture provider groups (metadata.provider.id).
 					  groups: [] as string[],
+					  // Groups served by a llama.cpp router this machine can reach, mapped to the
+					  // router URL. Their context window is read from the presets.
+					  localRouters: {} as Record<string, string>,
 					}
 
 					// aperture prices are USD per token; OpenCode stores USD per million tokens.
@@ -104,14 +119,14 @@ file: home: {
 					    const base = options.baseURL.endsWith("/") ? options.baseURL : options.baseURL + "/"
 					    const url = new URL("models", base).toString()
 
-					    const toModel = (m: ApertureModel) => {
+					    const toModel = (m: ApertureModel, context?: number) => {
 					      const source = Model.Info.default(providerID, Model.ID.make(m.id))
 					      const pricing = m.pricing
 					      return {
 					        ...source,
 					        name: m.display_name ?? m.id,
 					        limit: {
-					          context: m.context_window_tokens ?? source.limit.context,
+					          context: context ?? m.context_window_tokens ?? source.limit.context,
 					          output: Math.min(m.max_output_tokens ?? source.limit.output, options.maxOutputTokens),
 					        },
 					        cost: [
@@ -130,15 +145,47 @@ file: home: {
 					      }
 					    }
 
+					    // llama.cpp routers list every preset with its launch args, loaded or not,
+					    // so --ctx-size is readable without touching the GPU.
+					    const fetchLocalContext = async (routerURL: string, ids: Set<string>) => {
+					      const base = routerURL.endsWith("/") ? routerURL : routerURL + "/"
+					      const response = await fetch(new URL("models", base).toString(), { signal: AbortSignal.timeout(5_000) })
+					      if (!response.ok) return new Map<string, number>()
+					      const body = (await response.json()) as { data?: { id: string; status?: { args?: string[] } }[] }
+					      const found = new Map<string, number>()
+					      for (const model of body.data ?? []) {
+					        if (!ids.has(model.id)) continue
+					        const args = model.status?.args ?? []
+					        const index = args.indexOf("--ctx-size")
+					        const value = index === -1 ? Number.NaN : Number(args[index + 1])
+					        if (Number.isFinite(value) && value > 0) found.set(model.id, value)
+					      }
+					      return found
+					    }
+
 					    const fetchModels = async () => {
 					      const response = await fetch(url, { signal: AbortSignal.timeout(30_000) })
 					      if (!response.ok) throw new Error(`${url} -> HTTP ${response.status}`)
 					      const body = (await response.json()) as { data: ApertureModel[] }
 					      const groups = new Set(options.groups)
-					      return body.data
+					      const selected = body.data
 					        .filter((m) => m.supported_endpoints?.includes("/v1/chat/completions"))
 					        .filter((m) => groups.size === 0 || groups.has(m.metadata?.provider?.id ?? ""))
-					        .map(toModel)
+
+					      const contexts = new Map<string, number>()
+					      await Promise.all(
+					        Object.entries(options.localRouters).map(async ([groupID, routerURL]) => {
+					          const ids = new Set(selected.filter((m) => m.metadata?.provider?.id === groupID).map((m) => m.id))
+					          if (ids.size === 0) return
+					          try {
+					            for (const [id, context] of await fetchLocalContext(routerURL, ids)) contexts.set(id, context)
+					          } catch (error) {
+					            console.error(`[aperture.models] router for ${groupID} unavailable: ${error}`)
+					          }
+					        }),
+					      )
+
+					      return selected.map((m) => toModel(m, contexts.get(m.id)))
 					    }
 
 					    let discovered = await fetchModels()
