@@ -24,14 +24,7 @@ file: home: {
 				model: "aperture/deepseek_coding_flash"
 				plugin: ["opencode-gemini-auth"]
 				// V2 plugin: pulls the aperture model list at runtime (see plugins/).
-				plugins: [
-					{
-						package: "./plugins/aperture-models"
-						// Groups served by a directly-configured local provider (whiterun
-						// below): drop the aperture mirror entries so the local provider wins.
-						options: {localGroups: ["whiterun"]}
-					},
-				]
+				plugins: ["./plugins/aperture-models"]
 				// Browse: drives the real browser (your tabs/logins) through the
 				// Chromium extension. Runs via bunx (modot lazy tool `bun`) so there
 				// is no global install and a fresh machine only needs `modot home apply`.
@@ -60,8 +53,8 @@ file: home: {
 						options: {baseURL: "https://ai.stargazer-shark.ts.net/v1"}
 						models: {
 							// Only aperture-only models here: the whiterun-local ones come
-							// from the providers.whiterun entry below, which the plugin
-							// keeps free of aperture mirrors (localGroups).
+							// from the providers.whiterun entry below; the plugin drops
+							// the whiterun group so the local provider wins.
 							for _, model in ["deepseek-v4.1-flash-1017", "deepseek_coding_flash"] {
 								"\(model)": { name: model }
 							}
@@ -135,8 +128,8 @@ file: home: {
 					// are configured by hand, because some aliases are served but not advertised.
 					//
 					// Aperture mirrors catalog metadata for models a local machine also serves,
-					// with catalog limits instead of the real ones. Groups named in `localGroups`
-					// are served by a directly-configured local provider, so their aperture
+					// with catalog limits instead of the real ones. The `whiterun` group is
+					// served by the directly-configured whiterun provider, so its aperture
 					// mirror entries are dropped and the local provider wins.
 					import { Model, Plugin, Provider } from "@opencode/plugin"
 
@@ -166,9 +159,6 @@ file: home: {
 					  maxOutputTokens: 32000,
 					  // Optional allowlist of aperture provider groups (metadata.provider.id).
 					  groups: [] as string[],
-					  // Groups served by a directly-configured local provider (see the provider
-					  // config). Their aperture mirror entries are dropped.
-					  localGroups: [] as string[],
 					}
 
 					// aperture prices are USD per token; OpenCode stores USD per million tokens.
@@ -217,7 +207,10 @@ file: home: {
 					      if (!response.ok) throw new Error(`${url} -> HTTP ${response.status}`)
 					      const body = (await response.json()) as { data: ApertureModel[] }
 					      const groups = new Set(options.groups)
-					      const local = new Set(options.localGroups)
+					      // The whiterun group is served by the whiterun provider configured in
+					      // opencode.json; its aperture mirror would carry catalog limits, so drop
+					      // it and let the local entry win.
+					      const local = new Set(["whiterun"])
 					      const selected = body.data
 					        .filter((m) => m.supported_endpoints?.includes("/v1/chat/completions"))
 					        // Groups served by a directly-configured local provider: the mirror
