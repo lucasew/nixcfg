@@ -26,20 +26,50 @@ POST /repos/lucasew/nixcfg/dispatches
 }
 ```
 
-Only `repo` and `prompt` are required. `branch` + `pr_number` continue an
-existing PR (commits go to `branch`, a summary comment lands on the PR). Without
-them the workflow pushes `agent/<session_key>` and opens a new PR.
+Only `repo` and `prompt` are required. `branch` + `pr_number` describe an
+existing PR (the worker advances `branch` and comments on the PR). Without them
+the worker commits to `agent/<session_key>` and opens a new PR.
 
 The homepage `/oc` command sets both for same-repo PRs. Fork PRs cannot be
 pushed with the App token, so the worker leaves `branch`/`pr_number` empty and
-the workflow opens a new agent branch/PR in the target repo instead.
+the run produces a new agent branch/PR in the target repo instead.
+
+## Delivery
+
+The job holds **no GitHub write token**. It reports what changed to homepage:
+
+1. `git add --all` the worktree (vendored `skills/`, `.agents/`, `.claude/`,
+   `.jules/`, `tmp/` and `install-mise.sh` are ignored), then read
+   `git diff --cached --name-status --no-renames -z <base_commit>`. Diffing
+   against the base commit (not `HEAD`) keeps changes the agent committed
+   during the run.
+2. POST a JSON manifest to `${HOMEPAGE_BASE_URL}/api/opencode/callback`:
+   `session_key`, `repo`, `base_commit`, `base`, `branch`, `pr_number`, `title`,
+   `summary`, `model`, `run_url`, and `files` (`{path, mode, content_base64}` or
+   `{path, deleted: true}`).
+3. Sign the exact body with `HOMEPAGE_AGENT_SECRET`
+   (`X-Opencode-Signature: sha256=<hex>`).
+
+The homepage worker then, with its GitHub App token:
+
+- creates blobs, a tree based on `base_commit`, a commit, and updates/creates the
+  branch;
+- comments on the session PR when `pr_number` is set, otherwise opens an agent
+  PR against `base`;
+- updates the D1 session row (`delivered`, `head_commit`, `pr_url`), and rejects
+  callbacks for `.github/workflows/**` changes.
+
+A replayed callback for an already-delivered session returns the stored result
+without touching GitHub.
 
 ## Toolchain
 
 The workflow never trusts the caller's environment; it builds its own:
 
 1. The `actions/checkout` above checks out the **target** repository into
-   `$GITHUB_WORKSPACE`.
+   `$GITHUB_WORKSPACE`. Its token is minted with `"mode": "read"` (contents and
+   metadata read only) and is not persisted in the git config
+   (`persist-credentials: false`); the opencode step never sees it.
 2. A separate throwaway nixcfg clone is fetched into `$HOME/.dotfiles` at
    `${GITHUB_SHA}` — the commit that defines the running workflow — so tooling
    and workflow always match.
@@ -101,9 +131,12 @@ trace, and creates it on the first run.
 
 Repository secrets:
 
-- `LEWGH_TOKEN` — purpose JWT minted at homepage Admin → lewgh. Mints a
-  single-repo installation token via `POST /api/auth/github-token`.
+- `LEWGH_TOKEN` — purpose JWT minted at homepage Admin → lewgh. Mints the
+  read-only target-checkout token via `POST /api/auth/github-token`
+  (`"mode": "read"`).
 - `OPENCODE_API_KEY` — OpenCode Go/Console key (`oc_sk_...`).
+- `HOMEPAGE_AGENT_SECRET` — HMAC secret shared with the homepage worker; used
+  only to sign the delivery callback.
 
 The mint token is **not** passed in the payload. `workflow_dispatch` inputs and
 `repository_dispatch` payloads are visible to repository readers; the token can
@@ -112,15 +145,13 @@ mint installation tokens for every installed repo, so it stays a secret.
 Repository variables (optional):
 
 - `LEWGH_BASE_URL` — default `https://lew.tec.br`
-- `LEWGH_BOT_NAME` — git author/committer name, default `lewbot`
+- `HOMEPAGE_BASE_URL` — callback origin, default `https://lew.tec.br`
 - `OPENCODE_MODEL` — default `deepseek-v4-pro`
 
 The opencode version is modot's: no version variable exists here.
 `OPENCODE_API_KEY` is read from the environment by the `opencode-go` provider
 (`env: ["OPENCODE_API_KEY"]` in the generated config); the job writes only
 `model: opencode-go/<id>` and the provider block (no key) to `opencode.json`.
-Installation tokens cannot call `GET /user`, hence the fixed `LEWGH_BOT_NAME`
-identity.
 
 ## Manual runs
 
@@ -131,8 +162,10 @@ started from the Actions UI with `repo`, `prompt`, and optionally
 ## Prerequisites
 
 - The GitHub App must be installed on `lucasew/nixcfg` (to receive the
-  dispatch) and on every target repo (to mint its installation token).
+  dispatch) and on every target repo (target checkout token + homepage
+  delivery).
 - `LEWGH_TOKEN` must be a current purpose JWT. Rotate it when revoking the row
   in homepage admin.
+- `HOMEPAGE_AGENT_SECRET` must match the homepage worker secret of the same name.
 - This workflow must exist on the default branch; GitHub only runs
   `repository_dispatch` handlers from there.
