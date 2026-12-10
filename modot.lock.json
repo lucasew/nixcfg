@@ -111,7 +111,7 @@
       "kind": "tool",
       "ref": "github:dwisiswant0/git-coworktree",
       "depName": "dwisiswant0/git-coworktree",
-      "currentValue": "v0.1.0",
+      "currentValue": "v0.1.1",
       "datasource": "github-releases"
     },
     {
