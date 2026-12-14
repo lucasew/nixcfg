@@ -18,21 +18,15 @@ in
   users.users.strata = {
     isSystemUser = true;
     group = "strata";
+    # Parent disk is 0710 lucasew:users; traverse via the group instead of a
+    # tmpfiles ACL under a non-root-owned directory.
+    extraGroups = [ "users" ];
     home = dataDir;
   };
   users.groups.strata = { };
 
   systemd.tmpfiles.rules = [
-    "a /media/ssd1tb - - - - u:strata:--x"
     "d ${dataDir} 0750 strata strata -"
-    "d ${dataDir}/config 0750 strata strata -"
-    "d ${dataDir}/logs 0750 strata strata -"
-    "d ${dataDir}/models 0750 strata strata -"
-    "d ${dataDir}/packs 0750 strata strata -"
-    "d ${dataDir}/tmp 0700 strata strata -"
-    "d ${dataDir}/xdg-config 0750 strata strata -"
-    "d ${dataDir}/xdg-state 0750 strata strata -"
-    "d ${dataDir}/xdg-cache 0750 strata strata -"
   ];
 
   systemd.services.strata = {
