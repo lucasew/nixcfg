@@ -15,20 +15,24 @@ let
   # pulling a second libcublas/nvrtc (~800 MiB) from the pinned release.
   cudaPackages = unstable.cudaPackages;
   effectiveStdenv = cudaPackages.backendStdenv;
-  # serve.server is text-only and only imports jinja2 (plus certifi's TLS
-  # fallback); keep numpy/requests and their closure out of its wrapper.
+  # serve.server is text-only and imports jinja2, certifi's TLS fallback and
+  # strata_tokenizer (which imports regex at load time); keep numpy/requests
+  # and their closure out of its wrapper.
   runtimePython = python3.withPackages (
     ps: with ps; [
       jinja2
       certifi
+      regex
     ]
   );
-  # strata-prepare's HTTP download and GGUF packing tools need requests + numpy.
+  # strata-prepare's HTTP download and GGUF packing tools need requests + numpy;
+  # strata_tokenizer.py (called by iq_pack.py) also needs regex.
   preparePython = python3.withPackages (
     ps: with ps; [
       requests
       certifi
       numpy
+      regex
     ]
   );
 in
