@@ -335,7 +335,7 @@ jobs:
           JSON
 
       - name: Restore opencode session
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.local/share/opencode
@@ -374,7 +374,7 @@ jobs:
       - name: Save opencode session
         if: always()
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.local/share/opencode
