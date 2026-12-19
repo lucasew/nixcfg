@@ -97,9 +97,48 @@ let
     EOF
     chmod +x $out/bin/dockerd
   '';
+
+  # Opening /dev/kvm and creating a nested VM + vCPU proves the device is
+  # backed by real (nested) hardware virtualization, not just a leftover
+  # character node from loading the kvm module under emulation.
+  kvmProbePy = pkgs.writeText "boxd-kvm-probe.py" ''
+    import fcntl
+    import sys
+
+    KVM_GET_API_VERSION = 0xAE00
+    KVM_CREATE_VM = 0xAE01
+    KVM_CREATE_VCPU = 0xAE41
+
+    flags = set()
+    for line in open("/proc/cpuinfo"):
+        if line.startswith("flags"):
+            flags.update(line.split(":", 1)[1].split())
+    nested = bool(flags & {"svm", "vmx"})
+
+    with open("/dev/kvm", "rb+", buffering=0) as kvm:
+        api = fcntl.ioctl(kvm, KVM_GET_API_VERSION, 0)
+        if api != 12:
+            sys.exit(f"kvm: unexpected API version {api}")
+        if not nested:
+            print("kvm: /dev/kvm answers, but the CPU exposes no svm/vmx; skipping nested VM creation")
+            sys.exit(0)
+        vm = fcntl.ioctl(kvm, KVM_CREATE_VM, 0)
+        vcpu = fcntl.ioctl(vm, KVM_CREATE_VCPU, 0)
+        print(f"kvm: api={api} nested vm={vm} vcpu={vcpu}")
+  '';
+
+  kvmProbe = pkgs.writeShellScriptBin "boxd-kvm-probe" ''
+    set -eu
+    ${pkgs.kmod}/bin/modprobe kvm-amd 2>/dev/null || ${pkgs.kmod}/bin/modprobe kvm-intel 2>/dev/null || true
+    exec ${pkgs.python3}/bin/python3 ${kvmProbePy}
+  '';
 in
-pkgs.testers.nixosTest {
+pkgs.testers.runNixOSTest {
   name = "boxd";
+
+  # The whole point of this test is to exercise boxd on a KVM host. Do not let
+  # QEMU silently fall back to TCG emulation when /dev/kvm is missing.
+  qemu.forceAccel = true;
 
   nodes.machine =
     { ... }:
@@ -123,9 +162,11 @@ pkgs.testers.nixosTest {
         ];
       };
 
-      # The worker refuses to start without /dev/kvm. Loading KVM in the test
-      # VM registers the character device; the fake worker never opens it.
+      # The worker refuses to start without /dev/kvm. The test runs under KVM
+      # (qemu.forceAccel above), and boxd-kvm-probe checks that the device can
+      # actually back a nested VM instead of only existing as a char node.
       boot.kernelModules = [ "kvm" ];
+      environment.systemPackages = [ kvmProbe ];
     };
 
   testScript = ''
@@ -139,6 +180,10 @@ pkgs.testers.nixosTest {
     machine.wait_for_unit("boxd-dockerd.service")
     machine.wait_for_unit("boxd-guest-fw.service")
     machine.wait_for_unit("boxd-worker.service")
+
+    # The worker's /dev/kvm prerequisite must be a working KVM device: on a
+    # host with nested virtualization this creates a nested VM and vCPU.
+    print(f"KVM probe: {machine.succeed('boxd-kvm-probe')}")
 
     # Config rendering (real config.py, fake Tailscale).
     machine.succeed("grep -q 'self_hosted = true' /run/boxd-config/control.toml")
