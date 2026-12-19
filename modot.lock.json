@@ -304,7 +304,7 @@
       "kind": "tool",
       "ref": "github:prefix-dev/pixi",
       "depName": "prefix-dev/pixi",
-      "currentValue": "v0.83.0",
+      "currentValue": "v0.87.0",
       "datasource": "github-releases"
     },
     {
