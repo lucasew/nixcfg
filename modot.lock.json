@@ -139,7 +139,7 @@
       "kind": "tool",
       "ref": "github:golangci/golangci-lint",
       "depName": "golangci/golangci-lint",
-      "currentValue": "v2.15.0",
+      "currentValue": "v2.16.0",
       "datasource": "github-releases"
     },
     {
