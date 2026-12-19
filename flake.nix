@@ -183,6 +183,20 @@
             '';
           };
         };
+        checks = {
+          boxd = import ./nix/tests/boxd.nix { inherit pkgs; };
+          boxd-package =
+            pkgs.runCommand "boxd-package-check"
+              {
+                nativeBuildInputs = [ pkgs.boxd ];
+              }
+              ''
+                boxd-ctl --help > /dev/null
+                boxd-guest-fw --help > /dev/null
+                touch $out
+              '';
+        };
+
         devShells.default = pkgs.mkShell {
           name = "nixcfg-shell";
           buildInputs = with pkgs; [

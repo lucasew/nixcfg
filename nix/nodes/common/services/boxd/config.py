@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROLE_ORDER = ["control", "worker", "proxy"]
 RAFT_PORTS = {"worker": 7000, "proxy": 7001, "dns": 7002}
-OUT = Path("/run/boxd-config")
+OUT = Path(os.environ.get("BOXD_CONFIG_DIR", "/run/boxd-config"))
 SECRETS_FILE = Path(os.environ.get("BOXD_SECRETS_FILE", "/run/secrets/boxd"))
 NODE_CIDR = "100.64.0.0/10"
 
@@ -211,8 +211,8 @@ def main():
             "renewal_days = 10",
             "",
             "[acme.local_ca]",
-            'cert_path = "/etc/boxd/local-ca.pem"',
-            'key_path = "/etc/boxd/local-ca.key"',
+            f'cert_path = "{OUT}/local-ca.pem"',
+            f'key_path = "{OUT}/local-ca.key"',
             "",
             "[billing]",
             "credits_signup = false",
@@ -262,7 +262,7 @@ def main():
             "http_port = 80",
             "https_port = 443",
             "api_port = 9443",
-            'host_key = "/etc/boxd/proxy_host_ed25519"',
+            f'host_key = "{OUT}/proxy_host_ed25519"',
             "internal_services = []",
             "",
             "[api]",
