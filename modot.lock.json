@@ -346,7 +346,7 @@
       "kind": "tool",
       "ref": "github:tekumara/typos-lsp",
       "depName": "tekumara/typos-lsp",
-      "currentValue": "v0.1.57",
+      "currentValue": "v0.1.59",
       "datasource": "github-releases"
     },
     {
