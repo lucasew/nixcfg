@@ -29,6 +29,7 @@ in
     ./container-nat.nix
     ./plymouth.nix
     ./nut.nix
+    ./boxd.nix
   ];
 
 

@@ -24,6 +24,7 @@ in
     ./earlyoom.nix
     ./plymouth.nix
     ./nut.nix
+    ./boxd.nix
   ];
 
 
