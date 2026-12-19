@@ -29,7 +29,7 @@ in
     ./container-nat.nix
     ./plymouth.nix
     ./nut.nix
-    ./boxd.nix
+    ../common/boxd-cluster.nix
   ];
 
 

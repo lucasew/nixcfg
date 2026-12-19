@@ -9,6 +9,7 @@
     ./python-microservices
     ./ts-proxy.nix
     ./phpelo.nix
+    ./boxd.nix
   ];
 
   virtualisation.oci-containers.backend = lib.mkDefault "podman";
