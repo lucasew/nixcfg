@@ -227,6 +227,10 @@ modules: {
 		input: "self:modules/fontconfig"
 		enable:      true
 	}
+	game_spawn: {
+		input:  "self:modules/game_spawn"
+		enable: runtime.goos == "linux"
+	}
 	
 	script_directory: {input: "self:modules/script-directory", enable: true}
 	mise: {input: "self:modules/mise", enable: true}
