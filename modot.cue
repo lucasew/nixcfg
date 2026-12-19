@@ -140,6 +140,11 @@ lazy_tools: {
 		global: true
 		bins: ["jless"]
 	}
+	jq: {
+		ref: "mise:jq"
+		global: true
+		bins: ["jq"]
+	}
 	gh: {
 		ref: "github:cli/cli"
 		global: true
