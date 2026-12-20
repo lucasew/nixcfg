@@ -60,9 +60,9 @@ file: home: {
 						command: "\(runtime.home)/.local/share/modot/shim/lazy/zword-mcp"
 						args: [
 							"--store",
-							"\(runtime.home)/zword/store",
+							"\(runtime.home)/WORKSPACE/ZWORD/store",
 							"--import-root",
-							"\(runtime.home)/zword/samples",
+							"\(runtime.home)/WORKSPACE/ZWORD/samples",
 							"--tools",
 							"compact",
 						]

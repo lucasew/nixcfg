@@ -670,7 +670,7 @@ file: home: {
 	}
 	// zword-mcp needs an existing import root. The placeholder creates the
 	// directory; drop binaries there to analyze them through the MCP server.
-	"zword/samples/.keep": {
+	"WORKSPACE/ZWORD/samples/.keep": {
 		type: "text"
 		values: content: ""
 	}
