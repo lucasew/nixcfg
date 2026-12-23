@@ -142,8 +142,8 @@ let
             "UID=1000"
             "GID=1000"
             "TZ=UTC"
-            "NIX_PATH=nixpkgs=${path}"
           ]
+          ++ lib.optional withNix "NIX_PATH=nixpkgs=${path}"
           ++ extraEnv;
         };
       }
