@@ -1,9 +1,19 @@
 {
   lib,
+  bashInteractive,
+  curl,
   dbus,
   dconf,
-  git,
+  gitMinimal,
+  gawk,
+  gnugrep,
+  gnused,
+  gnutar,
+  gzip,
   xz,
+  which,
+  findutils,
+  ncurses,
   procps,
   glibc,
   stdenv,
@@ -13,7 +23,6 @@
   openssl,
   sqlite,
   libffi,
-  ncurses,
   libxml2,
   ...
 }:
@@ -40,13 +49,22 @@ in
   extraDirs = [ ];
   linkSelfDotfiles = false;
   entrypoint = null;
-  interactive = true;
 
   contents = runtimeLibs ++ [
+    bashInteractive
+    curl
     dbus
     dconf
-    git
+    gawk
+    gitMinimal
+    gnugrep
+    gnused
+    gnutar
+    gzip
     xz
+    which
+    findutils
+    ncurses
     procps
   ];
 
