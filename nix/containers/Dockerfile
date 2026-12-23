@@ -55,7 +55,8 @@ RUN --mount=type=secret,id=github_token,required=false,uid=1000,gid=1000 \
         if [ "$attempt" -eq 5 ]; then exit 1; fi; \
         sleep 2; \
     done \
-    && uv run --no-project --python 3.13 python /user/.dotfiles/docker/prewarm-lazy-tools.py \
+    && uv run --no-project --python 3.13 python /user/.dotfiles/nix/containers/prewarm-lazy-tools.py \
+    && modot utils shell init bash >/dev/null \
     && find "$HOME/.local/share/modot" -type d -name '*.download' -prune -exec rm -rf {} + \
     && rm -rf /tmp/*
 
