@@ -7,8 +7,7 @@ on:
       - main
     paths:
       - .dockerignore
-      - Dockerfile
-      - docker/**
+      - nix/containers/**
       - setup
       - modot.cue
       - modot.lock.json
@@ -17,15 +16,13 @@ on:
       - bin/**
       - flake.nix
       - flake.lock
-      - nix/containers/**
       - nix/lib/**
       - nix/overlay.nix
       - .github/workflows/container.yml
   pull_request:
     paths:
       - .dockerignore
-      - Dockerfile
-      - docker/**
+      - nix/containers/**
       - setup
       - modot.cue
       - modot.lock.json
@@ -34,7 +31,6 @@ on:
       - bin/**
       - flake.nix
       - flake.lock
-      - nix/containers/**
       - nix/lib/**
       - nix/overlay.nix
       - .github/workflows/container.yml
@@ -102,7 +98,8 @@ jobs:
           while IFS= read -r label; do
             [ -z "$label" ] || build_args+=(--label "$label")
           done <<< "$LABELS"
-          docker build "${build_args[@]}" -t nixcfg-dotfiles:local \
+          docker build -f nix/containers/Dockerfile "${build_args[@]}" \
+            -t nixcfg-dotfiles:local \
             --secret id=github_token,env=GITHUB_TOKEN .
           if [ "$PUSH" != "true" ]; then
             exit 0
