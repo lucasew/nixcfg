@@ -6,10 +6,13 @@ FROM ${BASE_IMAGE}
 
 ARG MODOT_VERSION=latest
 
-ENV HOME=/user \
+ENV DOTFILES=/user/.dotfiles \
+    HOME=/user \
     LANG=C.UTF-8 \
     LC_ALL=C.UTF-8 \
-    PATH=/user/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    NIXCFG_ROOT_PATH=/user/.dotfiles \
+    PATH=/user/.local/bin:/user/.dotfiles/bin/shim:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    SD_ROOT=/user/.dotfiles/bin \
     SHELL=/bin/bash
 
 USER 1000:1000
