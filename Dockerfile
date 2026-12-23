@@ -17,7 +17,6 @@ RUN apt-get -o Acquire::Retries=5 update \
         dbus \
         dconf-cli \
         git \
-        python3 \
     && rm -rf /var/lib/apt/lists/* \
     && userdel -r ubuntu \
     && groupadd --gid 1000 user \
@@ -41,10 +40,12 @@ RUN --mount=type=secret,id=github_token,required=false,uid=1000,gid=1000 \
         sleep 3; \
     done
 
-# Download every lazy tool now so runtime shims are offline-ready.
+# Download every lazy tool now so runtime shims are offline-ready. uv comes
+# from modot's lazy_tools and provides the managed Python used by the script.
 RUN --mount=type=secret,id=github_token,required=false,uid=1000,gid=1000 \
     export GITHUB_TOKEN="${GITHUB_TOKEN:-$(cat /run/secrets/github_token 2>/dev/null || true)}" \
-    && python3 /user/.dotfiles/docker/prewarm-lazy-tools.py \
+    && uv python install 3.13 \
+    && uv run --no-project --python 3.13 python /user/.dotfiles/docker/prewarm-lazy-tools.py \
     && find "$HOME/.local/share/modot" -type d -name '*.download' -prune -exec rm -rf {} + \
     && rm -rf /tmp/*
 
