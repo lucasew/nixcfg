@@ -142,7 +142,7 @@ let
             "UID=1000"
             "GID=1000"
             "TZ=UTC"
-            "NIX_PATH=nixpkgs=${self.inputs.nixpkgs}"
+            "NIX_PATH=nixpkgs=${path}"
           ]
           ++ extraEnv;
         };
