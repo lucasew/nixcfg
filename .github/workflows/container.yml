@@ -15,6 +15,11 @@ on:
       - modules/**
       - config/**
       - bin/**
+      - flake.nix
+      - flake.lock
+      - nix/containers/**
+      - nix/lib/**
+      - nix/overlay.nix
       - .github/workflows/container.yml
   pull_request:
     paths:
@@ -27,6 +32,11 @@ on:
       - modules/**
       - config/**
       - bin/**
+      - flake.nix
+      - flake.lock
+      - nix/containers/**
+      - nix/lib/**
+      - nix/overlay.nix
       - .github/workflows/container.yml
   workflow_dispatch:
 
@@ -46,7 +56,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c5a866b6ab867e88becbed4467b93592bce69f8a # v21
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and load Nix base image
+        run: |
+          set -euo pipefail
+          base="$(nix build .#containers.dotfiles-base --accept-flake-config --no-link --print-out-paths)"
+          "$base" | docker load
+          docker image inspect dotfiles-base:latest >/dev/null
 
       - name: Log in to GitHub Container Registry
         if: github.event_name != 'pull_request'
@@ -67,13 +87,26 @@ jobs:
             type=raw,value=latest,enable={{is_default_branch}}
 
       - name: Build and push
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-          secrets: |
-            github_token=${{ secrets.GITHUB_TOKEN }}
+        env:
+          DOCKER_BUILDKIT: "1"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+          LABELS: ${{ steps.meta.outputs.labels }}
+          PUSH: ${{ github.event_name != 'pull_request' }}
+        run: |
+          set -euo pipefail
+          build_args=()
+          while IFS= read -r tag; do
+            [ -z "$tag" ] || build_args+=(-t "$tag")
+          done <<< "$TAGS"
+          while IFS= read -r label; do
+            [ -z "$label" ] || build_args+=(--label "$label")
+          done <<< "$LABELS"
+          docker build "${build_args[@]}" -t nixcfg-dotfiles:local \
+            --secret id=github_token,env=GITHUB_TOKEN .
+          if [ "$PUSH" != "true" ]; then
+            exit 0
+          fi
+          while IFS= read -r tag; do
+            [ -z "$tag" ] || docker push "$tag"
+          done <<< "$TAGS"
