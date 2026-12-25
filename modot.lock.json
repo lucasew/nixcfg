@@ -160,7 +160,7 @@
       "kind": "tool",
       "ref": "github:heartleo/zlib",
       "depName": "heartleo/zlib",
-      "currentValue": "v0.0.17",
+      "currentValue": "v0.0.19",
       "datasource": "github-releases"
     },
     {
