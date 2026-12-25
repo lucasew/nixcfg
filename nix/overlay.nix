@@ -40,6 +40,7 @@ in
   );
 
   enroot = callPackage ./pkgs/enroot.nix {};
+  boxd = cp ./pkgs/boxd;
 
   lib = prev.lib.extend (
     final: prev: {
