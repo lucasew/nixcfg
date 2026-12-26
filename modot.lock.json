@@ -325,7 +325,7 @@
       "kind": "tool",
       "ref": "github:sai2fast/zword",
       "depName": "sai2fast/zword",
-      "currentValue": "v0.2.3",
+      "currentValue": "v0.2.5",
       "datasource": "github-releases"
     },
     {
