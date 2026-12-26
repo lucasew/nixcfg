@@ -51,19 +51,22 @@ file: home: {
 		if runtime.goos == "linux" {
 			for name, svc in options.user_services.services {
 				let cmdStr = strings.Join(svc.command, " ")
-				let restartPolicy = [if svc.keepAlive {"always"}, "no"][0]
+				let keepAlive = svc.keepAlive | *true
+				let restartSec = svc.restartSec | *5
+				let description = svc.description | *name
+				let restartPolicy = [if keepAlive {"always"}, "no"][0]
 				
 				".config/systemd/user/\(name).service": {
 					type: "text"
 					values: content: """
 						[Unit]
-						Description=\(svc.description)
+						Description=\(description)
 						After=network.target
 
 						[Service]
 						ExecStart=\(cmdStr)
 						Restart=\(restartPolicy)
-						RestartSec=\(svc.restartSec)
+						RestartSec=\(restartSec)
 
 						[Install]
 						WantedBy=default.target
@@ -74,13 +77,13 @@ file: home: {
 					type: "text"
 					values: content: """
 						[Unit]
-						Description=\(svc.description)
+						Description=\(description)
 						After=network.target
 
 						[Service]
 						ExecStart=\(cmdStr)
 						Restart=\(restartPolicy)
-						RestartSec=\(svc.restartSec)
+						RestartSec=\(restartSec)
 
 						[Install]
 						WantedBy=default.target
