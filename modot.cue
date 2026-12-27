@@ -252,6 +252,7 @@ modules: {
 	opencode: {input: "self:modules/opencode", enable: true}
 	aichat: {input: "self:modules/aichat", enable: true}
 	user_services: {input: "self:modules/user-services", enable: true}
+	bloodshot: {input: "self:modules/bloodshot", enable: true}
 }
 
 options: fontconfig: {
