@@ -7,6 +7,9 @@ options: {
 // Herdr 0.8.2+ fills the sidebar from sidebar_bg. 0.8.0 leaves it
 // unpainted, so the outer terminal background shows through.
 // The active tab is panel_bg text on the accent fill.
+// Herdr paints scrollbar tracks/thumb with surface_dim, overlay0 and
+// overlay1: keep surface_dim near the background (base01), and use the
+// muted base16 foreground shades (base03/base04) for the overlay pair.
 file: home: {
 	".config/herdr/config.toml": {
 		type: "toml"
@@ -19,9 +22,9 @@ file: home: {
 				selection_bg:  options.base16_herdr.palette.base03
 				surface0:      options.base16_herdr.palette.base02
 				surface1:      options.base16_herdr.palette.base03
-				surface_dim:   options.base16_herdr.palette.base04
-				overlay0:      options.base16_herdr.palette.base04
-				overlay1:      options.base16_herdr.palette.base05
+				surface_dim:   options.base16_herdr.palette.base01
+				overlay0:      options.base16_herdr.palette.base03
+				overlay1:      options.base16_herdr.palette.base04
 				text:          options.base16_herdr.palette.base05
 				subtext0:      options.base16_herdr.palette.base04
 				mauve:         options.base16_herdr.palette.base0E

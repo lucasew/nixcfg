@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Herdr paints scrollbar cells with a reset background, so the host terminal
+# default background shows through. Point it at the base16 background before
+# attaching; skip non-TTY invocations such as the headless server service.
+if [[ -t 1 ]]; then
+	printf '\033]11;{{ .module.palette.base00 }}\033\\'
+fi
+
+exec "$HOME/.local/bin/modot" open lazy --home --bin herdr github:ogulcancelik/herdr -- "$@"

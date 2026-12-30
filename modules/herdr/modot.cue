@@ -1,6 +1,8 @@
 package module
 
-options: {}
+options: {
+	palette: options.base16.palette
+}
 
 file: home: {
 		".config/herdr/config.toml": {
