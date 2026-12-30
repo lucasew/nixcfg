@@ -172,6 +172,7 @@ lazy_tools: {
 	}
 	herdr: {
 		ref: "github:ogulcancelik/herdr"
+		global: true
 		bins: ["herdr"]
 	}
 	herdr_reflow: {

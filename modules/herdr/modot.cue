@@ -1,8 +1,6 @@
 package module
 
-options: {
-	palette: options.base16.palette
-}
+options: {}
 
 file: home: {
 		".config/herdr/config.toml": {
@@ -10,7 +8,10 @@ file: home: {
 			values: {
 				onboarding: false
 				theme: {name: "catppuccin"}
-				ui: {agent_panel_sort: "priority"}
+				ui: {
+					agent_panel_sort: "priority"
+					pane_scrollbars:   false
+				}
 			}
 		}
 	}
