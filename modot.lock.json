@@ -43,7 +43,7 @@
       "kind": "tool",
       "ref": "github:anomalyco/opencode",
       "depName": "anomalyco/opencode",
-      "currentValue": "v2.2.5",
+      "currentValue": "v2.7.0",
       "datasource": "github-releases"
     },
     {
