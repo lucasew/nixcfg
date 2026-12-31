@@ -24,6 +24,7 @@ let
       aarch64-linux = "sha256-5CL+zrihMHDNR2J9xShPB5Db80jIUbFHTEicF90tBQ8=";
     };
   };
+  versionHashes = hashes.${version} or { };
 in
 stdenv.mkDerivation {
   pname = "nomad";
@@ -31,9 +32,9 @@ stdenv.mkDerivation {
 
   src = fetchzip {
     url = "https://releases.hashicorp.com/nomad/${version}/nomad_${version}_linux_${arch}.zip";
-    hash =
-      (hashes.${version} or (throw "nomad: missing hashes for version ${version}")).${system}
-        or (throw "nomad: missing hash for version ${version} on ${system}");
+    # Unpinned releases intentionally build with fakeHash: the hash mismatch
+    # error prints the new hash, so a version bump takes one build to pick up.
+    hash = versionHashes.${system} or lib.fakeHash;
     stripRoot = false;
   };
 
