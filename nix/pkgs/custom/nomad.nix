@@ -13,15 +13,16 @@ let
   version = lib.removePrefix "v" release.currentValue;
 
   system = stdenv.hostPlatform.system;
-  arch =
-    {
-      x86_64-linux = "amd64";
-      aarch64-linux = "arm64";
-    }
-    .${system} or (throw "nomad: unsupported platform ${system}");
+  arches = {
+    x86_64-linux = "amd64";
+    aarch64-linux = "arm64";
+  };
+  arch = arches.${system} or (throw "nomad: unsupported platform ${system}");
   hashes = {
-    x86_64-linux = "sha256-CNi2h9+hSwQ71KK7S2KbCcqAYbfTzoGJQu3O2O/ZrH4=";
-    aarch64-linux = "sha256-5CL+zrihMHDNR2J9xShPB5Db80jIUbFHTEicF90tBQ8=";
+    "2.1.1" = {
+      x86_64-linux = "sha256-CNi2h9+hSwQ71KK7S2KbCcqAYbfTzoGJQu3O2O/ZrH4=";
+      aarch64-linux = "sha256-5CL+zrihMHDNR2J9xShPB5Db80jIUbFHTEicF90tBQ8=";
+    };
   };
 in
 stdenv.mkDerivation {
@@ -30,7 +31,9 @@ stdenv.mkDerivation {
 
   src = fetchzip {
     url = "https://releases.hashicorp.com/nomad/${version}/nomad_${version}_linux_${arch}.zip";
-    hash = hashes.${system} or (throw "nomad: missing hash for ${system}");
+    hash =
+      (hashes.${version} or (throw "nomad: missing hashes for version ${version}")).${system}
+        or (throw "nomad: missing hash for version ${version} on ${system}");
     stripRoot = false;
   };
 
@@ -50,7 +53,7 @@ stdenv.mkDerivation {
     homepage = "https://developer.hashicorp.com/nomad";
     license = lib.licenses.bsl11;
     mainProgram = "nomad";
-    platforms = builtins.attrNames hashes;
+    platforms = builtins.attrNames arches;
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 }
