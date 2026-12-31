@@ -23,6 +23,7 @@ in
     ./earlyoom.nix
     ./plymouth.nix
     ./nut.nix
+    ../common/boxd-cluster.nix
   ];
 
 
