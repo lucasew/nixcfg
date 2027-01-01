@@ -1,31 +1,137 @@
 #!/usr/bin/env bash
 
-# Deploys NixOS configurations with deploy-rs.
+# Builds NixOS configurations together, then applies them with nh.
 #
-# Usage: sd nix deploy [ravenrock|whiterun|riverwood] [deploy-rs flags...]
+# Usage: sd nix deploy [host...] [flags...] [-- nh flags...]
 #
-# Without a host, deploys all three hosts. Extra flags are passed to deploy-rs,
-# for example: sd nix deploy ravenrock --dry-activate
+# Hosts: ravenrock, whiterun, riverwood (default: all three)
+#
+#   --switch      Activate and set as boot default (default)
+#   --boot        Set as boot default for the next boot
+#   --test        Activate without changing the boot default
+#   --dry-activate
+#                 Preview activation without applying it
+#   --build-only  Only build the selected configurations
+#
+# Arguments after -- are passed to every nh invocation, for example:
+#   sd nix deploy ravenrock riverwood --boot -- --ask
 
 set -euo pipefail
 
-target="."
-if [ "$#" -gt 0 ]; then
+hosts=()
+nh_args=()
+action=""
+build_only=false
+
+set_action() {
+	if [ -n "$action" ] && [ "$action" != "$1" ]; then
+		echo "conflicting actions: --$action and --$1" >&2
+		exit 1
+	fi
+	action="$1"
+}
+
+while [ "$#" -gt 0 ]; do
 	case "$1" in
 	ravenrock | whiterun | riverwood)
-		target=".#$1"
+		duplicate=false
+		for host in ${hosts[@]+"${hosts[@]}"}; do
+			if [ "$host" = "$1" ]; then
+				duplicate=true
+			fi
+		done
+		if [ "$duplicate" = false ]; then
+			hosts+=("$1")
+		fi
+		;;
+	--switch | --boot | --test | --dry-activate)
+		set_action "${1#--}"
+		;;
+	--build-only)
+		build_only=true
+		;;
+	--)
 		shift
+		nh_args=("$@")
+		break
 		;;
 	-*)
+		echo "unknown flag: $1 (pass extra nh flags after --)" >&2
+		exit 1
 		;;
 	*)
 		echo "unknown host: $1 (expected ravenrock, whiterun or riverwood)" >&2
 		exit 1
 		;;
 	esac
+	shift
+done
+
+if [ "$build_only" = true ] && [ -n "$action" ]; then
+	echo "--build-only cannot be combined with --$action" >&2
+	exit 1
+fi
+action="${action:-switch}"
+
+if [ "${#hosts[@]}" -eq 0 ]; then
+	hosts=(ravenrock whiterun riverwood)
 fi
 
 repo="$(sd d root)"
 cd "$repo"
 
-exec nix run .#deploy-rs -- "$target" "$@"
+if [ "$build_only" = false ] && ! command -v nh >/dev/null 2>&1; then
+	echo "nh not found in PATH" >&2
+	exit 1
+fi
+
+targets=()
+for host in "${hosts[@]}"; do
+	targets+=(".#nixosConfigurations.$host.config.system.build.toplevel")
+done
+
+# One invocation builds all selected hosts in parallel.
+if ! output="$(nix build --no-link --print-out-paths "${targets[@]}")"; then
+	echo "build failed; nothing was applied" >&2
+	exit 1
+fi
+
+mapfile -t paths <<<"$output"
+if [ "${#paths[@]}" -ne "${#hosts[@]}" ]; then
+	echo "unexpected build output; nothing was applied" >&2
+	exit 1
+fi
+
+# Nix prints the output paths in the same order as the requested installables.
+for i in "${!hosts[@]}"; do
+	path="${paths[$i]}"
+	case "$path" in
+	/nix/store/*-nixos-system-"${hosts[$i]}"-*) ;;
+	*)
+		echo "unexpected build output for ${hosts[$i]}: $path; nothing was applied" >&2
+		exit 1
+		;;
+	esac
+done
+
+for i in "${!hosts[@]}"; do
+	echo "${hosts[$i]}: ${paths[$i]}" >&2
+done
+
+if [ "$build_only" = true ]; then
+	printf '%s\n' "${paths[@]}"
+	exit 0
+fi
+
+for host in "${hosts[@]}"; do
+	echo "==> $host: $action" >&2
+	cmd=(nh os "$action" "$repo" -H "$host")
+	if [ "$host" != whiterun ]; then
+		cmd+=(--target-host "lucasew@$host")
+	fi
+	cmd+=(${nh_args[@]+"${nh_args[@]}"})
+	if ! "${cmd[@]}"; then
+		echo "deployment to $host failed; stopping" >&2
+		exit 1
+	fi
+done
