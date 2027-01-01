@@ -23,6 +23,12 @@ in
   vps.domain = "ravenrock.n.infra.lew.tec.br";
 
   networking.hostName = "ravenrock";
+
+  # Exit node do tailnet: o Tailscale exige IP forwarding IPv4 e IPv6.
+  # "server" liga net.ipv4.conf.all.forwarding e net.ipv6.conf.all.forwarding.
+  # O --advertise-exit-node não está nesta config; ficou no estado do Tailscale.
+  services.tailscale.useRoutingFeatures = "server";
+
   # Hostinger KVM: static IP on the virtio NIC (eth0 under their netplan,
   # enp0s18 under NixOS predictable naming).
   networking.useDHCP = false;
