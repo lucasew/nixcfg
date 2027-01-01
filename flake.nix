@@ -258,7 +258,8 @@
         let
           mkNode = host: hostname: {
             inherit hostname;
-            sshUser = "root";
+            sshUser = "lucasew";
+            interactiveSudo = true;
             magicRollback = true;
             profiles.system = {
               user = "root";
