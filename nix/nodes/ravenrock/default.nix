@@ -20,6 +20,7 @@ in
   services.qemuGuest.enable = true;
   services.resolved.enable = true;
   programs.nix-ld.enable = true;
+  services.smartd.enable = false;
 
   networking.hostName = "ravenrock";
 
