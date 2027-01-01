@@ -46,6 +46,9 @@
 
     phpelo.url = "github:lucasew/phpelo";
     phpelo.flake = false;
+
+    deploy-rs.url = "github:serokell/deploy-rs";
+    deploy-rs.inputs.nixpkgs.follows = "nixpkgs";
   };
 
   outputs =
@@ -57,6 +60,7 @@
       nur,
       nixos-hardware,
       flake-utils,
+      deploy-rs,
       ...
     }@inputs:
     let
@@ -116,6 +120,9 @@
         legacyPackages = pkgs;
 
         formatter = pkgs.nixfmt-rfc-style;
+
+        # Pinned deploy-rs CLI: nix run .#deploy-rs -- .#<host>
+        apps.deploy-rs = deploy-rs.apps.${system}.deploy-rs;
 
         packages = {
           default = pkgs.writeShellScriptBin "default" ''
@@ -245,5 +252,26 @@
       };
 
       containers = pkgs.callPackage ./nix/containers { inherit self; };
+
+      # Push deploys, run from whiterun. Hostnames are short names resolved by MagicDNS.
+      deploy.nodes =
+        let
+          mkNode = host: hostname: {
+            inherit hostname;
+            sshUser = "root";
+            magicRollback = true;
+            profiles.system = {
+              user = "root";
+              path = deploy-rs.lib.${system}.activate.nixos self.nixosConfigurations.${host};
+            };
+          };
+        in
+        {
+          ravenrock = mkNode "ravenrock" "ravenrock";
+          whiterun = mkNode "whiterun" "localhost";
+          riverwood = mkNode "riverwood" "riverwood";
+        };
+
+      checks.${system} = deploy-rs.lib.${system}.deployChecks self.deploy;
     };
 }

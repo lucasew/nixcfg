@@ -1,0 +1,20 @@
+# Deploy tasks. Run from whiterun.
+[tasks.deploy]
+description = "Deploy ravenrock, whiterun and riverwood"
+run = "nix run .#deploy-rs -- ."
+
+[tasks."deploy:ravenrock"]
+description = "Deploy ravenrock"
+run = "nix run .#deploy-rs -- .#ravenrock"
+
+[tasks."deploy:whiterun"]
+description = "Deploy whiterun"
+run = "nix run .#deploy-rs -- .#whiterun"
+
+[tasks."deploy:riverwood"]
+description = "Deploy riverwood"
+run = "nix run .#deploy-rs -- .#riverwood"
+
+[tasks."deploy:dry"]
+description = "Dry-activate all hosts without switching"
+run = "nix run .#deploy-rs -- . --dry-activate"
