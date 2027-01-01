@@ -9,18 +9,17 @@ in
 {
   imports = [
     ./hardware-configuration.nix
-    ./modules
     ./nomad.nix
 
     ../common
   ];
 
-  nix.settings.min-free = 64 * 1024 * 1024; # trigger do gc mais baixo
+  nix.settings.min-free = 5 * 1024 * 1024 * 1024;
 
   services.openssh.settings.X11Forwarding = true;
   services.qemuGuest.enable = true;
-
-  vps.domain = "ravenrock.n.infra.lew.tec.br";
+  services.resolved.enable = true;
+  programs.nix-ld.enable = true;
 
   networking.hostName = "ravenrock";
 
@@ -30,9 +29,9 @@ in
   services.tailscale.useRoutingFeatures = "server";
 
   # Hostinger KVM: static IP on the virtio NIC (eth0 under their netplan,
-  # enp0s18 under NixOS predictable naming).
+  # ens18 under NixOS predictable naming).
   networking.useDHCP = false;
-  networking.interfaces.enp0s18 = {
+  networking.interfaces.ens18 = {
     ipv4.addresses = [
       {
         address = "31.97.160.97";
@@ -48,11 +47,11 @@ in
   };
   networking.defaultGateway = {
     address = "31.97.160.254";
-    interface = "enp0s18";
+    interface = "ens18";
   };
   networking.defaultGateway6 = {
     address = "2a02:4780:14::1";
-    interface = "enp0s18";
+    interface = "ens18";
   };
   networking.nameservers = [
     "45.143.83.10"
@@ -87,9 +86,12 @@ in
   # Let Docker handle hairpin traffic to published ports with NAT instead of
   # docker-proxy, so local containers don't hit the host input firewall.
   virtualisation.docker.daemon.settings.userland-proxy = false;
+  users.groups.lucasew.gid = 1001;
   users.users = {
     ${username} = {
       description = "Ademir";
+      uid = 1001;
+      group = "lucasew";
     };
   };
 
