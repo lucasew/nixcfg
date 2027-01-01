@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+
+# Deploys NixOS configurations with deploy-rs.
+#
+# Usage: sd nix deploy [ravenrock|whiterun|riverwood] [deploy-rs flags...]
+#
+# Without a host, deploys all three hosts. Extra flags are passed to deploy-rs,
+# for example: sd nix deploy ravenrock --dry-activate
+
+set -euo pipefail
+
+target="."
+if [ "$#" -gt 0 ]; then
+	case "$1" in
+	ravenrock | whiterun | riverwood)
+		target=".#$1"
+		shift
+		;;
+	-*)
+		;;
+	*)
+		echo "unknown host: $1 (expected ravenrock, whiterun or riverwood)" >&2
+		exit 1
+		;;
+	esac
+fi
+
+repo="$(sd d root)"
+cd "$repo"
+
+exec nix run .#deploy-rs -- "$target" "$@"
