@@ -448,7 +448,7 @@
       "kind": "tool",
       "ref": "registry:mise",
       "depName": "jdx/mise",
-      "currentValue": "2026.12.14",
+      "currentValue": "2026.12.23",
       "datasource": "github-releases"
     },
     {
