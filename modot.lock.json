@@ -218,7 +218,7 @@
       "kind": "tool",
       "ref": "github:junegunn/fzf",
       "depName": "junegunn/fzf",
-      "currentValue": "v0.74.5",
+      "currentValue": "v0.77.0",
       "datasource": "github-releases"
     },
     {
