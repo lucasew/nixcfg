@@ -78,6 +78,10 @@ in
       # 59356
     ];
   };
+  # Allow local containers on the default Docker bridge to reach Postgres on the host.
+  networking.firewall.extraCommands = ''
+    iptables -A nixos-fw -i docker0 -s 10.0.0.0/24 -p tcp --dport 5432 -j nixos-fw-accept
+  '';
   users.users = {
     ${username} = {
       description = "Ademir";
