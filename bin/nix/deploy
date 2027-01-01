@@ -114,10 +114,7 @@ fi
 
 for host in "${hosts[@]}"; do
 	echo "==> $host: $op" >&2
-	cmd=(nh os "$op" "$repo" -H "$host")
-	if [ "$host" != whiterun ]; then
-		cmd+=(--target-host "lucasew@$host")
-	fi
+	cmd=(nh os "$op" "$repo" -H "$host" --target-host "lucasew@$host")
 	cmd+=(${nh_args[@]+"${nh_args[@]}"})
 	if ! "${cmd[@]}"; then
 		echo "deployment to $host failed; stopping" >&2
