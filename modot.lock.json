@@ -36,7 +36,7 @@
       "kind": "tool",
       "ref": "github:anomalyco/bloodshot",
       "depName": "anomalyco/bloodshot",
-      "currentValue": "v0.1.1",
+      "currentValue": "v0.1.2",
       "datasource": "github-releases"
     },
     {
